@@ -397,6 +397,7 @@ private fun SpeedSparkline(samples: List<Float>) {
     val c = LocalTsColors.current
     val t = LocalTsType.current
     val peak = (samples.maxOrNull() ?: 1f).coerceAtLeast(0.5f)
+    val current = samples.lastOrNull() ?: 0f
 
     TsCard(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -410,16 +411,16 @@ private fun SpeedSparkline(samples: List<Float>) {
                 color = c.on2
             )
             Text(
-                text = String.format(java.util.Locale.US, "Peak %.1f MB/s", peak),
+                text = String.format(java.util.Locale.US, "%.1f MB/s • Peak %.1f", current, peak),
                 style = t.caption,
                 color = c.on
             )
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(54.dp)
         ) {
             if (samples.size < 2) return@Canvas
             val w = size.width
@@ -428,25 +429,30 @@ private fun SpeedSparkline(samples: List<Float>) {
             val linePath = Path()
             val fillPath = Path()
 
-            samples.forEachIndexed { idx, value ->
+            val points = samples.mapIndexed { idx, value ->
                 val x = idx * stepX
-                val y = h - (value / peak).coerceIn(0f, 1f) * (h * 0.85f) - h * 0.05f
-                if (idx == 0) {
-                    linePath.moveTo(x, y)
-                    fillPath.moveTo(x, h)
-                    fillPath.lineTo(x, y)
-                } else {
-                    linePath.lineTo(x, y)
-                    fillPath.lineTo(x, y)
-                }
+                val y = h - (value / peak).coerceIn(0f, 1f) * (h * 0.82f) - h * 0.06f
+                x to y
             }
-            fillPath.lineTo((samples.size - 1) * stepX, h)
+
+            linePath.moveTo(points[0].first, points[0].second)
+            fillPath.moveTo(points[0].first, h)
+            fillPath.lineTo(points[0].first, points[0].second)
+
+            for (i in 1 until points.size) {
+                val (x0, y0) = points[i - 1]
+                val (x1, y1) = points[i]
+                val cx = (x0 + x1) / 2f
+                linePath.cubicTo(cx, y0, cx, y1, x1, y1)
+                fillPath.cubicTo(cx, y0, cx, y1, x1, y1)
+            }
+            fillPath.lineTo(points.last().first, h)
             fillPath.close()
 
             drawPath(
                 path = fillPath,
                 brush = Brush.verticalGradient(
-                    colors = listOf(c.on.copy(alpha = 0.24f), c.on.copy(alpha = 0.0f))
+                    colors = listOf(c.on.copy(alpha = 0.28f), c.on.copy(alpha = 0.0f))
                 )
             )
             drawPath(

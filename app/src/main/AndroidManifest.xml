@@ -17,6 +17,7 @@
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="tiramisu" />
 
+    <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />

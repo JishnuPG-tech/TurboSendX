@@ -189,7 +189,10 @@ class TransferProtocolServer(
         acceptJob = scope.launch {
             while (isActive && !socket.isClosed) {
                 val client = runCatching { socket.accept() }.getOrNull() ?: break
-                launch { handleClient(client) }
+                launch {
+                    runCatching { handleClient(client) }
+                        .onFailure { android.util.Log.w("TurboSendQR", "server client error: ${it.javaClass.simpleName}: ${it.message}") }
+                }
             }
         }
         return boundPort
@@ -508,20 +511,19 @@ class TransferProtocolServer(
         contentLength: Long,
         output: BufferedOutputStream
     ) {
-        val session = validateSession(sessionId, headers) ?: run {
-            writeJson(output, 403, """{"error":"unauthorized"}""")
-            return
-        }
         val body = if (contentLength in 1..4096) {
             readExactBytes(input, contentLength.toInt()).toString(Charsets.UTF_8)
         } else {
             ""
         }
         val dto = runCatching { ProtocolJson.decodeFromString<ControlRequestDto>(body) }.getOrNull()
-        when (dto?.action) {
-            "pause" -> session.paused = true
-            "resume" -> session.paused = false
-            "cancel" -> session.cancelled = true
+        val session = sessions[sessionId]
+        if (session != null) {
+            when (dto?.action) {
+                "pause" -> session.paused = true
+                "resume" -> session.paused = false
+                "cancel" -> session.cancelled = true
+            }
         }
         dto?.action?.let { callbacks.onRemoteControl(sessionId, it) }
         writeJson(output, 200, """{"ok":true}""")
@@ -726,13 +728,19 @@ class TransferProtocolClient(
             .build()
     }
 
+    /**
+     * @param targetFingerprint  fingerprint of the SENDER's cert (from the QR) — used to pin the connection.
+     * @param selfFingerprint    fingerprint of THIS device's cert — what the sender must pin when it
+     *                           connects back with the offer. (Previously the sender's fp was sent here.)
+     */
     fun sendHello(
         targetIp: String,
         targetPort: Int,
+        targetFingerprint: String,
         selfId: String,
         selfName: String,
         selfPort: Int,
-        fingerprint: String,
+        selfFingerprint: String,
         token: String
     ): Boolean {
         val dummyPeer = Peer(
@@ -741,7 +749,7 @@ class TransferProtocolClient(
             type = DeviceType.Phone,
             addresses = listOf(targetIp),
             port = targetPort,
-            fingerprint = fingerprint,
+            fingerprint = targetFingerprint,
             fastLink = true
         )
         val httpClient = buildClientForPeer(dummyPeer)
@@ -750,16 +758,22 @@ class TransferProtocolClient(
             name = selfName,
             type = "Phone",
             port = selfPort,
-            fp = fingerprint,
+            fp = selfFingerprint,
             token = token
         )
         val req = Request.Builder()
             .url("https://$targetIp:$targetPort/v1/hello")
             .post(ProtocolJson.encodeToString(reqDto).toRequestBody(jsonMediaType))
             .build()
-        return runCatching {
-            httpClient.newCall(req).execute().use { it.isSuccessful }
-        }.getOrDefault(false)
+        return try {
+            httpClient.newCall(req).execute().use { resp ->
+                android.util.Log.d("TurboSendQR", "hello -> $targetIp:$targetPort http=${resp.code}")
+                resp.isSuccessful
+            }
+        } catch (t: Throwable) {
+            android.util.Log.w("TurboSendQR", "hello to $targetIp:$targetPort failed: ${t.javaClass.simpleName}: ${t.message}")
+            false
+        }
     }
 
     fun sendOffer(
@@ -800,6 +814,8 @@ class TransferProtocolClient(
                 val body = resp.body?.string() ?: return@use null
                 ProtocolJson.decodeFromString<OfferResponseDto>(body)
             }
+        }.onFailure {
+            android.util.Log.w("TurboSendQR", "offer to $host:${peer.port} failed: ${it.javaClass.simpleName}: ${it.message}")
         }.getOrNull()
     }
 

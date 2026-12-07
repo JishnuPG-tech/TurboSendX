@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.core.datastore.TransferMode
+import com.example.core.network.QrConnectState
 import com.example.core.domain.Formatters
 import com.example.core.domain.IncomingOffer
 import com.example.core.domain.Peer
@@ -67,6 +69,7 @@ fun ReceiveScreen(
     saveFolderLabel: String,
     discoveredPeers: List<Peer> = emptyList(),
     onConnectToSender: (Peer) -> Unit = {},
+    qrState: QrConnectState = QrConnectState.Idle,
     transferMode: TransferMode = TransferMode.WIFI_DIRECT_5GHZ,
     isWifiOn: Boolean = true,
     isLocationOn: Boolean = true,
@@ -143,30 +146,7 @@ fun ReceiveScreen(
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
                 }
-                if (!isLocationOn) {
-                    SystemRequirementCard(
-                        title = "Location Off",
-                        description = "Turn on Location for Wi-Fi Direct",
-                        actionLabel = "Enable Location",
-                        onAction = {
-                            runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
-                        },
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-                }
-                if (isHotspotOn) {
-                    SystemRequirementCard(
-                        title = "Hotspot Active",
-                        description = "Disable Hotspot for Wi-Fi Direct 5G",
-                        actionLabel = "Disable Hotspot",
-                        onAction = {
-                            runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
-                        },
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-                }
-
-                if (isWifiOn && isLocationOn && !isHotspotOn) {
+                if (isWifiOn) {
                     var hasCameraPermission by remember {
                         mutableStateOf(
                             androidx.core.content.ContextCompat.checkSelfPermission(
@@ -213,58 +193,48 @@ fun ReceiveScreen(
                         )
                     }
                 }
-
-                val activeSenders = discoveredPeers.filter { it.isSending }
-                if (activeSenders.isNotEmpty()) {
-                    TsSectionHeader(
-                        title = "SENDERS NEARBY",
-                        hint = "${activeSenders.size} ready"
+                when (val s = qrState) {
+                    is QrConnectState.JoiningWifi -> Text(
+                        text = "Joining ${s.ssid}… tap Connect if Android asks.",
+                        style = t.caption, color = c.on2, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                     )
-                    Spacer(Modifier.height(8.dp))
-                    activeSenders.forEach { sender ->
-                        TsCard(
+                    QrConnectState.SayingHello -> Text(
+                        text = "Connected. Contacting sender…",
+                        style = t.caption, color = c.on2, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
+                    is QrConnectState.WaitingForOffer -> Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 10.dp)
-                                .clickable { onConnectToSender(sender) }
+                                .size(24.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(androidx.compose.ui.graphics.Color(0xFF34C759)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-                                        .background(c.on.copy(alpha = 0.08f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = sender.firstWord.take(1).uppercase(),
-                                        style = t.cardTitle,
-                                        color = c.on
-                                    )
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = sender.name,
-                                        style = t.cardTitle,
-                                        color = c.on,
-                                        maxLines = 1
-                                    )
-                                    val filesLabel = if (sender.sendingFileCount == 1) "1 file" else "${sender.sendingFileCount} files"
-                                    Text(
-                                        text = "Ready to send $filesLabel • Tap to connect",
-                                        style = t.caption,
-                                        color = c.on2,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "✓",
+                                style = t.caption,
+                                color = androidx.compose.ui.graphics.Color.White
+                            )
                         }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Connected to ${s.senderName}",
+                            style = t.cardTitle,
+                            color = androidx.compose.ui.graphics.Color(0xFF34C759)
+                        )
                     }
-                    Spacer(Modifier.height(6.dp))
+                    is QrConnectState.Failed -> Text(
+                        text = s.reason,
+                        style = t.caption, color = com.example.core.ui.theme.TsFailedRed, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
+                    QrConnectState.Idle -> Unit
                 }
 
                 Text(

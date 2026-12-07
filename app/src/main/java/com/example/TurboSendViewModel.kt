@@ -113,6 +113,8 @@ class TurboSendViewModel(application: Application) : AndroidViewModel(applicatio
     val isWifiOn = MutableStateFlow(true)
     val isLocationOn = MutableStateFlow(true)
     val isHotspotOn = MutableStateFlow(false)
+    val directLinkState: StateFlow<com.example.core.network.DirectLinkState> = coordinator.directLinkState
+    val qrConnectState: StateFlow<com.example.core.network.QrConnectState> = coordinator.qrConnectState
     val wifiDirectQrPayload: StateFlow<String?> = coordinator.wifiDirectQrPayload
 
     // Track user-picked URIs from system document & photo pickers for current session
@@ -374,45 +376,33 @@ class TurboSendViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun connectViaQrPayload(payloadJson: String, onConnected: (Peer) -> Unit) {
-        val payload = com.example.core.network.WifiDirectQrPayload.fromJson(payloadJson) ?: return
-        val afterWifi = {
-            coordinator.sendHelloToSender(
-                targetIp = payload.ip,
-                targetPort = payload.port,
+        val payload = com.example.core.network.WifiDirectQrPayload.fromJson(payloadJson)
+        if (payload == null) {
+            coordinator.reportQrError("That QR isn't a TurboSend code")
+            return
+        }
+        coordinator.connectViaQr(payload) {
+            val peer = Peer(
+                id = "p2p-${payload.name}",
+                name = payload.name,
+                type = com.example.core.domain.DeviceType.Phone,
+                addresses = listOf(payload.ip),
+                port = payload.port,
                 fingerprint = payload.fp,
-                token = payload.tok
-            ) {
-                val peer = Peer(
-                    id = "p2p-${payload.name}",
-                    name = payload.name,
-                    type = com.example.core.domain.DeviceType.Phone,
-                    addresses = listOf(payload.ip),
-                    port = payload.port,
-                    fingerprint = payload.fp,
-                    fastLink = true
-                )
-                viewModelScope.launch(kotlinx.coroutines.Dispatchers.Main) {
-                    _targetPeer.value = peer
-                    onConnected(peer)
-                }
-            }
-        }
-        if (payload.ssid.isBlank()) {
-            afterWifi()
-        } else {
-            coordinator.connectToWifiDirectGroup(payload.ssid, payload.pass) {
-                afterWifi()
+                fastLink = true
+            )
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                _targetPeer.value = peer
+                onConnected(peer)
             }
         }
     }
 
-    fun start5GhzWifiDirectGroup() {
-        coordinator.start5GhzWifiDirectGroup()
-    }
-
-    fun stopWifiDirectGroup() {
-        coordinator.stopWifiDirectGroup()
-    }
+    fun startSenderHosting() = coordinator.startSenderHosting()
+    fun stopSenderHosting() = coordinator.stopSenderHosting()
+    fun onScanScreenLeft() = coordinator.onSenderScanScreenLeft()
+    fun consumeDirectPeer() = coordinator.consumeDirectPeer()
+    fun resetQrConnect() = coordinator.resetQrConnect()
 
     fun setReceiveVisible(visible: Boolean) {
         coordinator.setReceiveScreenVisible(visible)

@@ -23,6 +23,11 @@ import com.example.core.network.TransferProtocolServer
 import com.example.core.network.WebShareServer
 import com.example.core.network.ReceiveCallbacks
 import com.example.service.TransferService
+import com.example.core.domain.DeviceType
+import com.example.core.network.QrConnectState
+import com.example.core.network.WifiDirectQrPayload
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -85,25 +90,18 @@ class TransferCoordinator(
         directLinkManager.state,
         settingsRepository.settingsFlow
     ) { directState, settings ->
-        if (settings.transferMode == com.example.core.datastore.TransferMode.WIFI_DIRECT_5GHZ) {
-            val port = server.boundPort.takeIf { it > 0 } ?: TransferProtocolServer.DEFAULT_PORT
-            val fp = tlsManager.getFingerprint()
-            directLinkManager.createQrPayload(settings.displayName, port, fp) ?: run {
-                val ip = com.example.core.network.NetworkUtils.getLocalLanIpv4Address() ?: "192.168.49.1"
-                com.example.core.network.WifiDirectQrPayload(
-                    ssid = "",
-                    pass = "",
-                    ip = ip,
-                    port = port,
-                    fp = fp,
-                    tok = "",
-                    name = settings.displayName
-                ).toJson()
-            }
-        } else {
-            null
+        if (settings.transferMode != com.example.core.datastore.TransferMode.WIFI_DIRECT_5GHZ) {
+            return@combine null
         }
+        val live = directState is DirectLinkState.Active5GhzGroup || directState is DirectLinkState.ActiveHotspot
+        if (!live) return@combine null
+        val port = server.boundPort.takeIf { it > 0 } ?: return@combine null
+        directLinkManager.createQrPayload(settings.displayName, port, tlsManager.getFingerprint())
     }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    private val _qrConnectState = MutableStateFlow<QrConnectState>(QrConnectState.Idle)
+    val qrConnectState: StateFlow<QrConnectState> = _qrConnectState.asStateFlow()
+    private val qrBusy = AtomicBoolean(false)
 
     // Track whether the Receive screen is currently open (v1: incoming offers accepted while Receive is visible)
     @Volatile
@@ -121,6 +119,7 @@ class TransferCoordinator(
     @Volatile
     private var sendCancelled = false
 
+    @Volatile private var activeReceiveSenderPeer: Peer? = null
     private val activeSendJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
     @Volatile private var isSendingFlag: Boolean = false
     @Volatile private var sendingFileCount: Int = 0
@@ -143,7 +142,10 @@ class TransferCoordinator(
                 _directPeer.value = peer
             },
             onDirectLinkOffered = { ssid, pass ->
-                DirectLinkManager(context).connectTo5GhzGroup(ssid, pass)
+                val js = directLinkManager.joinState.value
+                val already = (js is com.example.core.network.GroupJoinState.Joined && js.ssid == ssid) ||
+                    (js is com.example.core.network.GroupJoinState.Joining && js.ssid == ssid)
+                if (!already) directLinkManager.joinGroup(ssid, pass) { }
             },
             onOfferExpired = { offerId ->
                 if (_incomingOffer.value?.offerId == offerId) {
@@ -184,7 +186,6 @@ class TransferCoordinator(
             val settings = settingsRepository.settingsFlow.first()
             val deviceId = settingsRepository.ensureDeviceId()
             val port = server.start(TransferProtocolServer.DEFAULT_PORT)
-            runCatching { directLinkManager.start5GhzWifiDirectGroup() }
             val fp = tlsManager.getFingerprint()
             discoveryManager.startDiscovery(
                 selfId = deviceId,
@@ -196,6 +197,106 @@ class TransferCoordinator(
                 sendingFileCount = sendingFileCount,
                 isReceiving = receiveScreenActive
             )
+        }
+    }
+
+    fun startSenderHosting() {
+        scope.launch {
+            server.start(TransferProtocolServer.DEFAULT_PORT)
+            directLinkManager.startHosting()
+        }
+    }
+
+    fun stopSenderHosting() {
+        directLinkManager.stopHosting()
+        _directPeer.value = null
+    }
+
+    fun onSenderScanScreenLeft() {
+        if (_activeTransfer.value == null) stopSenderHosting()
+    }
+
+    fun consumeDirectPeer() {
+        _directPeer.value = null
+    }
+
+    private fun releaseDirectLinks() {
+        directLinkManager.stopHosting()
+        directLinkManager.leaveGroup()
+        qrBusy.set(false)
+        _qrConnectState.value = QrConnectState.Idle
+    }
+
+    fun resetQrConnect() {
+        qrBusy.set(false)
+        _qrConnectState.value = QrConnectState.Idle
+        directLinkManager.leaveGroup()
+    }
+
+    fun reportQrError(reason: String) {
+        _qrConnectState.value = QrConnectState.Failed(reason)
+    }
+
+    fun connectViaQr(payload: WifiDirectQrPayload, onConnected: () -> Unit) {
+        if (!qrBusy.compareAndSet(false, true)) return
+        activeReceiveSenderPeer = Peer(
+            id = "p2p-${payload.name}",
+            name = payload.name,
+            type = DeviceType.Phone,
+            addresses = listOf(payload.ip),
+            port = payload.port,
+            fingerprint = payload.fp,
+            fastLink = true
+        )
+
+        val sayHello: () -> Unit = {
+            scope.launch {
+                _qrConnectState.value = QrConnectState.SayingHello
+                val settings = settingsRepository.settingsFlow.first()
+                val deviceId = settingsRepository.ensureDeviceId()
+                val selfPort = server.start(TransferProtocolServer.DEFAULT_PORT)
+                val selfFp = tlsManager.getFingerprint()
+
+                var ok = false
+                var attempt = 0
+                while (!ok && attempt < 6) {
+                    ok = client.sendHello(
+                        targetIp = payload.ip,
+                        targetPort = payload.port,
+                        targetFingerprint = payload.fp,
+                        selfId = deviceId,
+                        selfName = settings.displayName,
+                        selfPort = selfPort,
+                        selfFingerprint = selfFp,
+                        token = payload.tok
+                    )
+                    attempt++
+                    if (!ok) delay(800L)
+                }
+                if (ok) {
+                    _qrConnectState.value = QrConnectState.WaitingForOffer(payload.name)
+                    withContext(Dispatchers.Main) { onConnected() }
+                } else {
+                    _qrConnectState.value = QrConnectState.Failed(
+                        "Joined Wi-Fi but couldn't reach ${payload.name} at ${payload.ip}:${payload.port}. " +
+                            "Keep both phones close and try again."
+                    )
+                    qrBusy.set(false)
+                }
+            }
+        }
+
+        if (payload.ssid.isBlank()) {
+            sayHello()
+        } else {
+            _qrConnectState.value = QrConnectState.JoiningWifi(payload.ssid)
+            directLinkManager.joinGroup(payload.ssid, payload.pass) { result ->
+                result.onSuccess { sayHello() }
+                result.onFailure {
+                    _qrConnectState.value = QrConnectState.Failed(it.message ?: "Couldn't join the sender's Wi-Fi")
+                    qrBusy.set(false)
+                }
+            }
         }
     }
 
@@ -213,25 +314,17 @@ class TransferCoordinator(
             val ok = client.sendHello(
                 targetIp = targetIp,
                 targetPort = targetPort,
+                targetFingerprint = fingerprint,
                 selfId = deviceId,
                 selfName = settings.displayName,
                 selfPort = selfPort,
-                fingerprint = fingerprint,
+                selfFingerprint = tlsManager.getFingerprint(),
                 token = token
             )
             if (ok) {
                 scope.launch(Dispatchers.Main) { onSuccess() }
             }
         }
-    }
-
-    fun start5GhzWifiDirectGroup() {
-        directLinkManager.start5GhzWifiDirectGroup()
-    }
-
-    fun stopWifiDirectGroup() {
-        directLinkManager.stopGroup()
-        _directPeer.value = null
     }
 
     fun stopDiscoverySession() {
@@ -269,9 +362,7 @@ class TransferCoordinator(
         return directLinkManager.createQrPayload(selfName, port, fp)
     }
 
-    fun connectToWifiDirectGroup(ssid: String, pass: String, onConnected: () -> Unit) {
-        directLinkManager.connectTo5GhzGroup(ssid, pass, onConnected)
-    }
+
 
     fun setReceiveScreenVisible(visible: Boolean) {
         if (receiveScreenActive != visible) {
@@ -529,6 +620,19 @@ class TransferCoordinator(
             }
         } else {
             server.setSessionPaused(current.sessionId, nextPaused)
+            val senderPeer = activeReceiveSenderPeer
+            if (senderPeer != null) {
+                val httpClient = client.buildClientForPeer(senderPeer)
+                scope.launch {
+                    client.sendControl(
+                        httpClient,
+                        senderPeer,
+                        current.sessionId,
+                        "",
+                        if (nextPaused) "pause" else "resume"
+                    )
+                }
+            }
         }
 
         _activeTransfer.update { state ->
@@ -565,17 +669,26 @@ class TransferCoordinator(
             activeSendJobs.clear()
         } else {
             server.cancelSession(current.sessionId)
+            val senderPeer = activeReceiveSenderPeer
+            if (senderPeer != null) {
+                val httpClient = client.buildClientForPeer(senderPeer)
+                scope.launch {
+                    client.sendControl(httpClient, senderPeer, current.sessionId, "", "cancel")
+                }
+            }
         }
 
         scope.launch {
             historyRepository.updateStatus(current.sessionId, TransferStatus.Failed, endedAt)
         }
+        releaseDirectLinks()
         _activeTransfer.value = null
     }
 
     fun clearActiveAndSummary() {
         _activeTransfer.value = null
         _completedSummary.value = null
+        releaseDirectLinks()
     }
 
     private fun startReceiveSessionState(sessionId: String, offer: IncomingOffer) {
@@ -664,27 +777,35 @@ class TransferCoordinator(
     private fun handleRemoteControl(sessionId: String, action: String) {
         if (_activeTransfer.value?.sessionId != sessionId) return
         when (action) {
-            "pause" -> _activeTransfer.update { s ->
-                s?.copy(
-                    status = TransferStatus.Paused,
-                    bytesPerSec = 0L,
-                    files = s.files.map { f ->
-                        if (f.status == FileTransferStatus.Active) f.copy(status = FileTransferStatus.Paused) else f
-                    }
-                )
+            "pause" -> {
+                sendPaused = true
+                _activeTransfer.update { s ->
+                    s?.copy(
+                        status = TransferStatus.Paused,
+                        bytesPerSec = 0L,
+                        files = s.files.map { f ->
+                            if (f.status == FileTransferStatus.Active) f.copy(status = FileTransferStatus.Paused) else f
+                        }
+                    )
+                }
             }
-            "resume" -> _activeTransfer.update { s ->
-                s?.copy(
-                    status = TransferStatus.InProgress,
-                    files = s.files.map { f ->
-                        if (f.status == FileTransferStatus.Paused) f.copy(status = FileTransferStatus.Active) else f
-                    }
-                )
+            "resume" -> {
+                sendPaused = false
+                _activeTransfer.update { s ->
+                    s?.copy(
+                        status = TransferStatus.InProgress,
+                        files = s.files.map { f ->
+                            if (f.status == FileTransferStatus.Paused) f.copy(status = FileTransferStatus.Active) else f
+                        }
+                    )
+                }
             }
             "cancel" -> {
+                sendCancelled = true
                 stopThroughputTicker()
                 val endedAt = System.currentTimeMillis()
                 scope.launch { historyRepository.updateStatus(sessionId, TransferStatus.Failed, endedAt) }
+                releaseDirectLinks()
                 _activeTransfer.value = null
             }
         }

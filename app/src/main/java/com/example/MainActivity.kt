@@ -163,6 +163,8 @@ private fun TurboSendNavGraph(
     val isLocationOn by viewModel.isLocationOn.collectAsStateWithLifecycle()
     val isHotspotOn by viewModel.isHotspotOn.collectAsStateWithLifecycle()
     val qrPayload by viewModel.wifiDirectQrPayload.collectAsStateWithLifecycle()
+    val hostState by viewModel.directLinkState.collectAsStateWithLifecycle()
+    val qrState by viewModel.qrConnectState.collectAsStateWithLifecycle()
 
     val reduced = LocalReducedMotion.current
     val slideOffsetPx = with(LocalDensity.current) { 24.dp.roundToPx() }
@@ -327,6 +329,7 @@ private fun TurboSendNavGraph(
                             popUpTo(HomeRoute)
                         }
                     }
+                    viewModel.consumeDirectPeer()
                 }
             }
             ScanScreen(
@@ -340,6 +343,8 @@ private fun TurboSendNavGraph(
                 isLocationOn = isLocationOn,
                 isHotspotOn = isHotspotOn,
                 qrPayload = qrPayload,
+                hostState = hostState,
+                onStartHosting = viewModel::startSenderHosting,
                 onRefreshConnectivity = viewModel::refreshSystemConnectivityState,
                 onStartDiscovery = {
                     viewModel.updateSendingAdvertisement(true)
@@ -348,7 +353,7 @@ private fun TurboSendNavGraph(
                 onStopDiscovery = {
                     viewModel.updateSendingAdvertisement(false)
                     viewModel.stopDiscovery()
-                    viewModel.stopWifiDirectGroup()
+                    viewModel.onScanScreenLeft()
                 },
                 onPeerSelected = { peer ->
                     viewModel.sendToPeer(peer) { sessionId ->
@@ -376,6 +381,7 @@ private fun TurboSendNavGraph(
                 saveFolderLabel = settings.saveFolderLabel,
                 discoveredPeers = peers,
                 onConnectToSender = { peer -> viewModel.connectToSender(peer) },
+                qrState = qrState,
                 transferMode = settings.transferMode,
                 isWifiOn = isWifiOn,
                 isLocationOn = isLocationOn,
@@ -387,6 +393,7 @@ private fun TurboSendNavGraph(
                     }
                 },
                 onStartListening = {
+                    viewModel.resetQrConnect()
                     viewModel.setReceiveVisible(true)
                     viewModel.startDiscovery()
                 },

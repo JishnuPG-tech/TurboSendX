@@ -28,6 +28,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import android.os.Build
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.LaunchedEffect
+import com.example.core.network.DirectLinkState
+import com.example.core.network.WifiDirectPermissions
+import com.example.core.ui.theme.TsFailedRed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -378,6 +384,8 @@ fun ScanScreen(
     isLocationOn: Boolean = true,
     isHotspotOn: Boolean = true,
     qrPayload: String? = null,
+    hostState: DirectLinkState = DirectLinkState.Idle,
+    onStartHosting: () -> Unit = {},
     onRefreshConnectivity: () -> Unit = {},
     onStartDiscovery: () -> Unit,
     onStopDiscovery: () -> Unit,
@@ -405,6 +413,16 @@ fun ScanScreen(
         onDispose { onStopDiscovery() }
     }
 
+    val permLauncher = rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        if (WifiDirectPermissions.hasAll(context)) onStartHosting()
+    }
+    LaunchedEffect(Unit) {
+        if (WifiDirectPermissions.hasAll(context)) onStartHosting()
+        else permLauncher.launch(WifiDirectPermissions.required())
+    }
+
     TsScreenFrame {
         TsHeader(
             title = stringResource(R.string.scan_title),
@@ -429,7 +447,7 @@ fun ScanScreen(
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
             }
-            if (!isLocationOn) {
+            if (!isLocationOn && Build.VERSION.SDK_INT < 33) {
                 SystemRequirementCard(
                     title = "Location Off",
                     description = "Turn on Location for Wi-Fi Direct",
@@ -442,36 +460,65 @@ fun ScanScreen(
             }
             if (isHotspotOn) {
                 SystemRequirementCard(
-                    title = "Hotspot Active",
-                    description = "Disable Hotspot for Wi-Fi Direct 5G",
-                    actionLabel = "Disable Hotspot",
+                    title = "Hotspot may be on",
+                    description = "If the QR doesn't appear, turn Hotspot off and retry",
+                    actionLabel = "Open settings",
                     onAction = {
                         runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
                     },
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
             }
-            if (isWifiOn && isLocationOn && !isHotspotOn) {
+            if (isWifiOn) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = true)
                         .padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (!qrPayload.isNullOrBlank()) {
-                        TsCard {
-                            QrCodeView(
-                                content = qrPayload,
-                                modifier = Modifier.size(240.dp)
+                    when {
+                        !qrPayload.isNullOrBlank() -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            TsCard {
+                                QrCodeView(
+                                    content = qrPayload,
+                                    modifier = Modifier.size(240.dp)
+                                )
+                            }
+                            Text(
+                                text = "On the other phone: Receive → scan this code → tap Connect when Android asks.",
+                                style = t.caption,
+                                color = c.on2,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = 12.dp)
                             )
                         }
-                    } else {
-                        Text(
-                            text = "Starting Wi-Fi Direct 5G...",
-                            style = t.caption,
-                            color = c.on2
-                        )
+
+                        hostState is DirectLinkState.Error -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = hostState.message,
+                                style = t.caption,
+                                color = TsFailedRed,
+                                textAlign = TextAlign.Center
+                            )
+                            TsButton(
+                                text = "Retry",
+                                kind = TsButtonKind.Outline,
+                                onClick = onStartHosting,
+                                modifier = Modifier.padding(top = 10.dp)
+                            )
+                        }
+
+                        else -> Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Text(
+                                text = (hostState as? DirectLinkState.Starting)?.step ?: "Starting Wi-Fi Direct…",
+                                style = t.caption,
+                                color = c.on2
+                            )
+                        }
                     }
                 }
             }
@@ -481,41 +528,6 @@ fun ScanScreen(
                 peers.isNotEmpty() -> stringResource(R.string.hint_tap_one_to_send)
                 timedOutEmpty -> stringResource(R.string.hint_no_one_yet)
                 else -> stringResource(R.string.hint_looking_quietly)
-            }
-            if (peers.isNotEmpty()) {
-                TsSectionHeader(
-                    title = stringResource(R.string.section_nearby_devices),
-                    hint = hint
-                )
-
-                TsList {
-                    peers.forEachIndexed { idx, peer ->
-                        val status = offerStatuses[peer.id]
-                        val sub = when (status) {
-                            PeerOfferStatus.Waiting -> stringResource(R.string.scan_waiting_accept)
-                            PeerOfferStatus.Declined -> stringResource(R.string.scan_declined)
-                            null -> peerSubtitle(peer)
-                        }
-                        TsRow(
-                            iconRes = Formatters.iconResForDevice(peer.type),
-                            title = peer.name,
-                            subtitle = sub,
-                            greenIcon = true,
-                            showDivider = idx < peers.lastIndex,
-                            riseIndex = idx,
-                            onClick = { onPeerSelected(peer) },
-                            testTag = "scan_peer_row_$idx",
-                            trailing = {
-                                TsIcon(
-                                    resId = R.drawable.ic_ts_chev,
-                                    contentDescription = null,
-                                    size = 18.dp,
-                                    tint = c.on2
-                                )
-                            }
-                        )
-                    }
-                }
             }
         }
         TsCard(

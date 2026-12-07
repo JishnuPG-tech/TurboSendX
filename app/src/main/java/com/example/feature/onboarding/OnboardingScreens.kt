@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.core.ui.components.TsBadge
 import com.example.core.ui.components.TsBadgeVariant
+import com.example.core.network.WifiDirectPermissions
 import com.example.core.ui.components.TsButton
 import com.example.core.ui.components.TsButtonKind
 import com.example.core.ui.components.TsDots
@@ -228,16 +229,7 @@ fun PermissionsScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    fun checkNearbyGranted(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.NEARBY_WIFI_DEVICES
-            ) == PackageManager.PERMISSION_GRANTED
-        } else {
-            true
-        }
-    }
+    fun checkNearbyGranted(): Boolean = WifiDirectPermissions.hasAll(context)
 
     fun checkNotifGranted(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -265,9 +257,9 @@ fun PermissionsScreen(
     }
 
     val nearbyLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        nearbyGranted = granted || checkNearbyGranted()
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        nearbyGranted = checkNearbyGranted()
     }
 
     val notifLauncher = rememberLauncherForActivityResult(
@@ -323,10 +315,8 @@ fun PermissionsScreen(
                             onCheckedChange = {
                                 if (nearbyGranted) {
                                     openAppSettings()
-                                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    nearbyLauncher.launch(Manifest.permission.NEARBY_WIFI_DEVICES)
                                 } else {
-                                    nearbyGranted = true
+                                    nearbyLauncher.launch(WifiDirectPermissions.required())
                                 }
                             },
                             contentDescription = stringResource(R.string.perm_nearby_title),
