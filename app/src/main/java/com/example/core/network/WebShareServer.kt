@@ -291,8 +291,8 @@ class WebShareServer(private val context: Context) {
                 return
             }
             if (!tempFile.renameTo(dest)) {
-                tempFile.copyTo(dest, overwrite = true)
-                tempFile.delete()
+                writeTextResponse(out, "500 Internal Server Error", "application/json", """{"ok":false,"error":"Failed to finalize upload"}""")
+                return
             }
             completed = true
             writeTextResponse(out, "200 OK", "application/json", """{"ok":true,"name":"${dest.name}"}""")
