@@ -98,7 +98,8 @@ object WifiDirectPermissions {
  */
 class DirectLinkManager(context: Context) {
     private val appContext = context.applicationContext
-    private val main = Handler(Looper.getMainLooper())
+    private val p2pThread = android.os.HandlerThread("TurboSend-P2P").apply { start() }
+    private val main = Handler(p2pThread.looper)
     private val random = SecureRandom()
 
     private val _state = MutableStateFlow<DirectLinkState>(DirectLinkState.Idle)
@@ -489,7 +490,7 @@ class DirectLinkManager(context: Context) {
     private fun ensureChannel(mgr: WifiP2pManager): WifiP2pManager.Channel? {
         p2pChannel?.let { return it }
         return runCatching {
-            mgr.initialize(appContext, Looper.getMainLooper()) {
+            mgr.initialize(appContext, p2pThread.looper) {
                 Log.w(TAG, "P2P channel disconnected")
                 p2pChannel = null
             }

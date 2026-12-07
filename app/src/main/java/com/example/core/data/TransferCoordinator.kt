@@ -259,7 +259,7 @@ class TransferCoordinator(
 
                 var ok = false
                 var attempt = 0
-                while (!ok && attempt < 6) {
+                while (!ok && attempt < 12) {
                     ok = client.sendHello(
                         targetIp = payload.ip,
                         targetPort = payload.port,
@@ -412,7 +412,8 @@ class TransferCoordinator(
         rawSelection: List<SharedItem>,
         onSessionStarted: (String) -> Unit
     ) {
-        activeSendJobs[peer.id]?.cancel()
+        activeSendJobs.values.forEach { it.cancel() }
+        activeSendJobs.clear()
         sendPaused = false
         sendCancelled = false
         _peerOfferStatus.update { it + (peer.id to PeerOfferStatus.Waiting) }

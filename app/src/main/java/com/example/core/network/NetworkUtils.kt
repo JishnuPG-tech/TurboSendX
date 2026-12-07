@@ -141,12 +141,13 @@ class TlsIdentityManager(private val context: Context) {
                 val leaf = chain?.firstOrNull()
                     ?: throw java.security.cert.CertificateException("Empty peer certificate chain")
                 val actual = NetworkUtils.sha256Hex(leaf.encoded).lowercase(Locale.ROOT)
-                // Support both full 64-char fingerprint and 16-char mDNS TXT prefix
-                val matches = if (normalizedExpected.isEmpty()) {
-                    true
-                } else {
-                    actual == normalizedExpected || actual.startsWith(normalizedExpected)
+                // Require at least 16-char mDNS TXT prefix or full 64-char SHA-256 fingerprint
+                if (normalizedExpected.length < 16) {
+                    throw java.security.cert.CertificateException(
+                        "Invalid or missing peer TLS certificate fingerprint"
+                    )
                 }
+                val matches = actual == normalizedExpected || actual.startsWith(normalizedExpected)
                 if (!matches) {
                     throw java.security.cert.CertificateException(
                         "Peer TLS certificate fingerprint mismatch"

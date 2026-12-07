@@ -251,6 +251,11 @@ class WebShareServer(private val context: Context) {
             writeTextResponse(out, "400 Bad Request", "application/json", """{"ok":false,"error":"Missing Content-Length"}""")
             return
         }
+        val maxUploadBytes = 500L * 1024L * 1024L
+        if (contentLength > maxUploadBytes) {
+            writeTextResponse(out, "413 Payload Too Large", "application/json", """{"ok":false,"error":"Upload exceeds 500 MB limit"}""")
+            return
+        }
         val rawName = rawPath.substringAfter("name=", "upload_${System.currentTimeMillis()}.bin")
             .substringBefore("&")
         val decodedName = runCatching { java.net.URLDecoder.decode(rawName, "UTF-8") }.getOrDefault(rawName)
@@ -277,6 +282,11 @@ class WebShareServer(private val context: Context) {
                 fos.write(buf, 0, read)
                 remaining -= read
             }
+        }
+        if (remaining > 0L) {
+            dest.delete()
+            writeTextResponse(out, "400 Bad Request", "application/json", """{"ok":false,"error":"Incomplete upload"}""")
+            return
         }
         writeTextResponse(out, "200 OK", "application/json", """{"ok":true,"name":"${dest.name}"}""")
     }
