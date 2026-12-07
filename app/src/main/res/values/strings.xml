@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TurboSend</string>
+    <string name="share_target_label">Send with TurboSend</string>
+
+    <!-- Common / Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_logo">TurboSend logo</string>
+    <string name="cd_qr_code">QR code for browser share link</string>
+
+    <!-- Welcome -->
+    <string name="welcome_title">TurboSend</string>
+    <string name="welcome_subtitle">Send files to anyone nearby. Fast, private and free of ads.</string>
+    <string name="welcome_feat_1_title">Finds people for you</string>
+    <string name="welcome_feat_1_sub">No setup, no codes</string>
+    <string name="welcome_feat_2_title">Stays on your network</string>
+    <string name="welcome_feat_2_sub">Nothing goes to the cloud</string>
+    <string name="welcome_feat_3_title">Any file, any size</string>
+    <string name="welcome_feat_3_sub">Resumes if the link drops</string>
+    <string name="action_get_started">Get started</string>
+
+    <!-- Name -->
+    <string name="name_title">What should we call you?</string>
+    <string name="name_subtitle">This name shows on the phones you send to and receive from.</string>
+    <string name="name_helper">Leave it empty to use %1$s.</string>
+    <string name="name_input_cd">Your name</string>
+    <string name="action_back">Back</string>
+    <string name="action_continue">Continue</string>
+
+    <!-- Permissions -->
+    <string name="perm_title">Allow three things</string>
+    <string name="perm_subtitle">So TurboSend can find people nearby and save what you receive. Nothing leaves your network.</string>
+    <string name="perm_nearby_title">Nearby devices</string>
+    <string name="perm_nearby_sub">Find phones and PCs</string>
+    <string name="perm_files_title">Files and media</string>
+    <string name="perm_files_sub">Send and save files</string>
+    <string name="perm_notif_title">Notifications</string>
+    <string name="perm_notif_sub">Know when a transfer ends</string>
+
+    <!-- Home -->
+    <string name="home_greeting">Hi %1$s</string>
+    <string name="home_subtitle">Send or receive files nearby</string>
+    <string name="home_send_title">Send</string>
+    <string name="home_send_sub">Pick files, then choose who</string>
+    <string name="home_receive_title">Receive</string>
+    <string name="home_receive_sub">Wait for files to arrive</string>
+    <string name="section_nearby">Nearby</string>
+    <string name="hint_looking_quietly">Looking quietly</string>
+    <string name="hint_no_one_yet">No one yet</string>
+    <string name="section_share_link">Share with a link</string>
+    <string name="home_browser_title">Open in any browser</string>
+    <string name="home_browser_sub">For anyone without TurboSend</string>
+    <string name="peer_android_fast">Android, fast link ready</string>
+    <string name="peer_android_lan">Android, same Wi-Fi</string>
+    <string name="peer_pc_lan">Windows, same Wi-Fi</string>
+    <string name="state_wifi_off_title">Wi-Fi is off</string>
+    <string name="state_wifi_off_sub">Tap to turn it on</string>
+    <string name="state_nearby_off_title">Nearby devices is off</string>
+    <string name="state_nearby_off_sub">Tap to allow</string>
+
+    <!-- Pick -->
+    <string name="pick_title_default">Choose what to send</string>
+    <string name="pick_title_for_device">Pick for %1$s</string>
+    <string name="pick_tab_files">Files</string>
+    <string name="pick_tab_media">Media</string>
+    <string name="pick_tab_apps">Apps</string>
+    <string name="pick_tab_folders">Folders</string>
+    <string name="pick_nothing_selected">Nothing selected</string>
+    <string name="pick_tap_to_add">Tap items to add them</string>
+    <string name="pick_n_selected">%1$d selected</string>
+    <string name="pick_ready_to_send">Ready to send</string>
+    <string name="action_send">Send</string>
+    <string name="action_send_to">Send to %1$s</string>
+    <string name="action_share">Share</string>
+    <string name="pick_add_folder">Add folder</string>
+    <string name="pick_add_folder_sub">Choose folder</string>
+    <string name="pick_add_files">Add files</string>
+    <string name="pick_add_files_sub">Browse device</string>
+    <string name="pick_add_media">Add media</string>
+    <string name="pick_add_media_sub">Photo picker</string>
+
+    <!-- Scan -->
+    <string name="scan_title">Send to</string>
+    <plurals name="scan_files_ready">
+        <item quantity="one">%1$d file ready</item>
+        <item quantity="other">%1$d files ready</item>
+    </plurals>
+    <string name="scan_choose_who">Choose who gets them</string>
+    <string name="section_nearby_devices">Nearby devices</string>
+    <string name="hint_tap_one_to_send">Tap one to send</string>
+    <string name="scan_waiting_accept">Waiting for them to accept</string>
+    <string name="scan_declined">Declined</string>
+
+    <!-- Connected -->
+    <string name="connected_title">Connected</string>
+    <string name="pill_connected">Connected</string>
+    <string name="connected_caption">Pick what to send and it goes straight to this device.</string>
+    <string name="action_disconnect">Disconnect</string>
+    <string name="action_select_files">Select files</string>
+
+    <!-- Transfer -->
+    <string name="transfer_sending_to">Sending to %1$s</string>
+    <string name="transfer_receiving_from">Receiving from %1$s</string>
+    <string name="transfer_of_total">of %1$s</string>
+    <plurals name="transfer_file_count">
+        <item quantity="one">%1$d of %2$d file</item>
+        <item quantity="other">%1$d of %2$d files</item>
+    </plurals>
+    <string name="section_files">Files</string>
+    <string name="status_waiting">Waiting</string>
+    <string name="status_sending">Sending</string>
+    <string name="status_receiving">Receiving</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_sent">Sent</string>
+    <string name="status_saved">Saved</string>
+    <string name="status_failed">Failed</string>
+    <string name="eta_starting">Starting</string>
+    <string name="eta_finishing">Finishing</string>
+    <string name="eta_reconnecting">Reconnecting</string>
+    <string name="eta_seconds_left">About %1$d s left</string>
+    <string name="eta_minutes_left">About %1$d min left</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_cancel">Cancel</string>
+
+    <!-- Done -->
+    <plurals name="done_sent_title">
+        <item quantity="one">Sent %1$d file</item>
+        <item quantity="other">Sent %1$d files</item>
+    </plurals>
+    <plurals name="done_received_title">
+        <item quantity="one">Received %1$d file</item>
+        <item quantity="other">Received %1$d files</item>
+    </plurals>
+    <string name="done_to_device">to %1$s</string>
+    <string name="done_from_device">from %1$s</string>
+    <string name="done_total_size">Total size</string>
+    <string name="done_all_files">All files</string>
+    <string name="done_time_taken">Time taken</string>
+    <string name="done_start_to_finish">Start to finish</string>
+    <string name="done_avg_speed">Average speed</string>
+    <string name="done_whole_transfer">Whole transfer</string>
+    <string name="action_history">History</string>
+    <string name="action_done">Done</string>
+
+    <!-- Receive -->
+    <string name="receive_title">Receive</string>
+    <string name="receive_incoming_title">Incoming files</string>
+    <string name="receive_waiting_hint">Waiting for a sender</string>
+    <string name="receive_keep_open">Keep this screen open. Files appear here as soon as someone sends.</string>
+    <plurals name="receive_wants_to_send">
+        <item quantity="one">%1$s wants to send you %2$d file</item>
+        <item quantity="other">%1$s wants to send you %2$d files</item>
+    </plurals>
+    <string name="receive_total_size">%1$s in total</string>
+    <string name="receive_and_more">And %1$d more</string>
+    <string name="receive_save_to">Save to</string>
+    <string name="action_change">Change</string>
+    <string name="action_decline">Decline</string>
+    <string name="action_accept">Accept</string>
+    <string name="receive_not_enough_space">Not enough space. Free %1$s first.</string>
+
+    <!-- History -->
+    <string name="history_title">History</string>
+    <string name="history_filter_all">All</string>
+    <string name="history_filter_sent">Sent</string>
+    <string name="history_filter_received">Received</string>
+    <string name="history_today">Today</string>
+    <string name="history_earlier">Earlier</string>
+    <string name="pill_sent">Sent</string>
+    <string name="pill_received">Received</string>
+    <string name="pill_failed">Failed</string>
+    <string name="history_empty_title">Nothing here yet</string>
+    <string name="history_empty_sub">Transfers show up here</string>
+    <plurals name="history_n_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <plurals name="history_n_apps">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="section_your_name">Your name</string>
+    <string name="section_appearance">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_oled">OLED</string>
+    <string name="section_transfers">Transfers</string>
+    <string name="settings_fast_link_title">Fast link</string>
+    <string name="settings_fast_link_sub">Use 5 GHz when available</string>
+    <string name="settings_ask_title">Ask before accepting</string>
+    <string name="settings_ask_sub">Confirm each sender</string>
+    <string name="settings_save_folder_title">Save folder</string>
+    <string name="settings_default_folder">Downloads/TurboSend</string>
+    <string name="section_about">About</string>
+    <string name="settings_no_ads_title">No ads, no trackers</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_licenses">Open source licenses</string>
+
+    <!-- WebShare -->
+    <string name="web_title">Share with a link</string>
+    <string name="web_caption">Open this link in any browser on the same Wi-Fi.</string>
+    <string name="web_no_wifi">Connect to Wi-Fi or turn on your hotspot.</string>
+    <plurals name="web_browsers_connected">
+        <item quantity="one">%1$d browser connected</item>
+        <item quantity="other">%1$d browsers connected</item>
+    </plurals>
+    <string name="web_allow_browser_title">Browser wants to download</string>
+    <string name="web_allow_browser_action">Allow</string>
+    <string name="action_stop_sharing">Stop sharing</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_progress">Transfer progress</string>
+    <string name="notif_channel_result">Transfer results</string>
+</resources>
