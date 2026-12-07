@@ -272,23 +272,35 @@ class WebShareServer(private val context: Context) {
             dest = java.io.File(dir, "${base}_${System.currentTimeMillis()}$ext")
         }
 
+        val tempFile = java.io.File(dir, "${dest.name}.part")
         val buf = ByteArray(256 * 1024)
         var remaining = contentLength
-        java.io.FileOutputStream(dest).use { fos ->
-            while (remaining > 0L) {
-                val toRead = minOf(buf.size.toLong(), remaining).toInt()
-                val read = input.read(buf, 0, toRead)
-                if (read <= 0) break
-                fos.write(buf, 0, read)
-                remaining -= read
+        var completed = false
+        try {
+            java.io.FileOutputStream(tempFile).use { fos ->
+                while (remaining > 0L) {
+                    val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                    val read = input.read(buf, 0, toRead)
+                    if (read <= 0) break
+                    fos.write(buf, 0, read)
+                    remaining -= read
+                }
+            }
+            if (remaining > 0L) {
+                writeTextResponse(out, "400 Bad Request", "application/json", """{"ok":false,"error":"Incomplete upload"}""")
+                return
+            }
+            if (!tempFile.renameTo(dest)) {
+                tempFile.copyTo(dest, overwrite = true)
+                tempFile.delete()
+            }
+            completed = true
+            writeTextResponse(out, "200 OK", "application/json", """{"ok":true,"name":"${dest.name}"}""")
+        } finally {
+            if (!completed && tempFile.exists()) {
+                tempFile.delete()
             }
         }
-        if (remaining > 0L) {
-            dest.delete()
-            writeTextResponse(out, "400 Bad Request", "application/json", """{"ok":false,"error":"Incomplete upload"}""")
-            return
-        }
-        writeTextResponse(out, "200 OK", "application/json", """{"ok":true,"name":"${dest.name}"}""")
     }
 
     private fun publishClientState() {

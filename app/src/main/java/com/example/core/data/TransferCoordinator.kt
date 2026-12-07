@@ -398,6 +398,8 @@ class TransferCoordinator(
         rawSelection: List<SharedItem>,
         onSessionStarted: (String) -> Unit
     ) {
+        activeSendJobs.values.forEach { it.cancel() }
+        activeSendJobs.clear()
         peers.forEach { peer ->
             sendFilesToPeer(peer, rawSelection, onSessionStarted)
         }
@@ -412,8 +414,7 @@ class TransferCoordinator(
         rawSelection: List<SharedItem>,
         onSessionStarted: (String) -> Unit
     ) {
-        activeSendJobs.values.forEach { it.cancel() }
-        activeSendJobs.clear()
+        activeSendJobs[peer.id]?.cancel()
         sendPaused = false
         sendCancelled = false
         _peerOfferStatus.update { it + (peer.id to PeerOfferStatus.Waiting) }
